@@ -376,22 +376,50 @@ Sin código. El documento de diseño está en `docs/sdd.md`. Este `AGENTS.md` es
 
 ---
 
-## 14. Reglas para asistentes de IA
+## 14. Protocolo de checkpoint y recuperación
 
-Si eres una IA trabajando en este repositorio:
+Este proyecto puede ser operado por agentes que se interrumpen a mitad de una
+tarea (cuota agotada, error de API, cierre de sesión). Para que el trabajo no se
+pierda y otro agente pueda continuar, todo agente debe seguir este protocolo.
 
-1. **Lee este archivo completo antes de tocar nada.**
-2. **Respeta la arquitectura.** No introduzcas dependencias del núcleo hacia herramientas concretas.
-3. **No construyas fases futuras.** Si una tarea no está en la fase actual, pregunta antes de implementarla.
-4. **Antes de añadir una herramienta nueva**, verifica que su licencia permita uso comercial.
-5. **Antes de añadir un formato nuevo de informe**, verifica que exista un renderizador desacoplado o propón cómo hacerlo.
-6. **Si detectas una contradicción** entre este archivo y el código, señálala. No asumas silenciosamente.
-7. **Cuando tomes una decisión arquitectónica relevante**, propón crear un ADR en `docs/adr/`.
-8. **Nunca incluyas secretos, tokens o rutas de cliente** en archivos versionados.
-9. **Commits en inglés**, documentación en español.
-10. **No hagas cambios masivos sin preguntar.** Propón un plan primero.
-11. **Si el usuario pide algo que viola estas reglas**, señálalo y propón una alternativa.
-12. **Mantén este archivo actualizado** si tomas decisiones que afecten el contexto global.
+### 14.1. Al iniciar una tarea
+
+1. Leer `AGENTS.md` completo.
+2. Si existe `TASK_STATE.md`, leerlo antes de tocar código.
+3. Ejecutar `git status` y `git log --oneline -10` para ver el estado real.
+4. Si `TASK_STATE.md` no existe, crearlo con el objetivo, el plan de pasos y
+   el próximo paso exacto.
+5. Confirmar con el operador que el plan coincide con el estado del repo.
+
+### 14.2. Durante la tarea
+
+1. **Un paso lógico = un commit.** No acumular varios pasos en un solo commit.
+2. Mensaje de commit: `wip(checkpoint): <descripción corta>` para estados
+   intermedios, o el Conventional Commit definitivo (`feat(adapters): ...`) si
+   el paso está completo y verificado.
+3. Después de cada commit, actualizar `TASK_STATE.md`:
+   - Mover el paso completado de "Pendiente" a "Hecho".
+   - Anotar decisiones tomadas y bloqueos.
+   - Escribir el **próximo paso exacto**.
+4. Commitear `TASK_STATE.md` junto con el código o en un commit separado
+   `chore(state): update task state`.
+
+### 14.3. Al pausar o antes de agotar cuota
+
+1. Hacer un commit WIP con todo lo que esté en vuelo:
+   `wip(checkpoint): handoff baton — <estado breve>`.
+2. Actualizar `TASK_STATE.md` con el estado más reciente.
+3. Si hay cambios sin commitear que no deben perderse, `git stash push -m "handoff"`.
+4. No dejar el working tree sucio si es posible.
+
+### 14.4. Al retomar con otro agente (o el mismo)
+
+1. Leer `AGENTS.md` y `TASK_STATE.md`.
+2. Ejecutar `git status`, `git log --oneline -10` y `git diff HEAD~1` (o el
+   último commit relevante).
+3. **No asumir** lo que hizo el agente anterior: verificar en el repo.
+4. Retomar desde el "Próximo paso exacto" de `TASK_STATE.md`.
+5. Si hay contradicción entre `TASK_STATE.md` y el código, señalarla antes de actuar.
 
 ---
 
