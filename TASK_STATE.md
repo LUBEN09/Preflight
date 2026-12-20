@@ -4,12 +4,12 @@
 
 - Fase: 1 — Núcleo mínimo
 - Objetivo: implementar el flujo mínimo de auditoría con perfil Node, ejecución aislada, normalización SARIF, informe Markdown y CLI.
-- Próximo paso: Paso 2 — archivo de configuración YAML de un perfil Node.
+- Próximo paso: Paso 3 — ejecutor de analizador estático en contenedor aislado con salida SARIF.
 
 ## Plan de pasos
 
 - [x] Paso 1 — estructura de carpetas, `pyproject.toml` y este archivo de estado
-- [ ] Paso 2 — archivo de configuración YAML de un perfil Node
+- [x] Paso 2 — archivo de configuración YAML de un perfil Node
 - [ ] Paso 3 — ejecutor de analizador estático en contenedor aislado con salida SARIF
 - [ ] Paso 4 — normalizador de SARIF al modelo interno de hallazgos
 - [ ] Paso 5 — renderizador Markdown del informe
@@ -18,7 +18,7 @@
 
 ## Próximo paso exacto
 
-Crear `src/preflight/profiles/node.yaml` con el perfil Node mínimo, incluyendo el adaptador, la imagen, la versión exacta, el comando y la configuración de aislamiento.
+Implementar `src/preflight/adapters/gitleaks.py` con ejecución en contenedor aislado, montaje read-only del target, sin red y salida SARIF.
 
 ## Decisiones
 
@@ -26,6 +26,7 @@ Crear `src/preflight/profiles/node.yaml` con el perfil Node mínimo, incluyendo 
 - Empaquetado PEP 621 mediante `pyproject.toml`.
 - Dependencias iniciales: Click y PyYAML.
 - Herramientas de desarrollo: pytest, Ruff y mypy.
+- Perfil Node: Gitleaks 8.21.2, imagen exacta `zricethezav/gitleaks:v8.21.2`.
 
 ## Bloqueos
 
