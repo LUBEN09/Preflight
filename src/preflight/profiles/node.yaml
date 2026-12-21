@@ -1,25 +1,15 @@
-schema_version: 1
+# Node.js stack profile: Gitleaks secrets scan at ASVS level 1 (Phase 1 scope, no exclusions yet).
+
 name: node
+
 stack: node
-adapter:
-  name: gitleaks
-  image: zricethezav/gitleaks:v8.21.2
-  version: 8.21.2
-  command:
-    - gitleaks
-    - detect
-    - --source
-    - /target
-    - --report-format
-    - sarif
-    - --report-path
-    - /out/gitleaks.sarif
-    - --no-git
-  output:
-    format: sarif
-    path: /out/gitleaks.sarif
-isolation:
-  network: none
-  read_only: true
-  user: "65532:65532"
-  remove: true
+
+asvs_level: 1
+
+adapters:
+
+  - name: gitleaks
+
+    network: false
+
+    timeout_seconds: 300

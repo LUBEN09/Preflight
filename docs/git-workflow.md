@@ -4,8 +4,8 @@
 > Preflight. Es la fuente de verdad operativa para el trabajo con Git.
 > Complementa a [`AGENTS.md`](../AGENTS.md), que define el contexto global.
 
-**Última actualización:** 2026-12-09
-**Versión del documento:** 1.0
+**Última actualización:** 2026-12-20
+**Versión del documento:** 1.1
 **Aplica a:** Todo el repositorio `preflight`
 
 ---
@@ -391,6 +391,63 @@ Contexto global para IA: AGENTS.md
 ```markdown
 - Flujo de versionamiento, ramas y commits: [`docs/git-workflow.md`](./git-workflow.md)
 ```
+
+---
+
+## 8. Workflows de verificación
+
+Dos workflows de GitHub Actions protegen `main`. Ambos deben estar en verde
+para poder hacer merge.
+
+### 8.1. `verify.yml` (check `verify`)
+
+- **Disparadores:** push a `main` y a `feat/**`, `fix/**`, `docs/**`,
+  `chore/**`, `refactor/**`; pull request hacia `main`.
+- **Pasos comunes:** Python 3.11, `pip install -e ".[dev]"`, `ruff check .`,
+  `ruff format --check .`, `mypy src/`, `pytest -q` y
+  `python -m compileall src/`.
+- **Pasos solo en PR:**
+  - Validación de Conventional Commits en el rango `base..head` con
+    `commitlint` y la configuración de `.commitlintrc.js`.
+  - Si el diff toca `src/` o `tests/`, `TASK_STATE.md` también debe cambiar.
+
+### 8.2. `review.yml` (check `review`)
+
+- **Disparador:** pull request hacia `main`.
+- **Qué hace:** envía `TASK_STATE.md` (la especificación) y el diff a un LLM
+  mediante una API compatible con OpenAI (Groq o DeepSeek). El prompt es
+  adversarial: busca fallos, no confirma.
+- **Resultado:** el revisor responde con `VEREDICTO: APROBADO` o
+  `VEREDICTO: RECHAZADO`. El veredicto se publica como comentario del PR
+  (se actualiza en cada push) y el job falla si es `RECHAZADO` o si la
+  respuesta no contiene un veredicto válido.
+- **Secretos requeridos:** `GROQ_API_KEY` o `DEEPSEEK_API_KEY`
+  (Settings → Secrets and variables → Actions). Opcionalmente la variable
+  `REVIEW_MODEL` sobrescribe el modelo por defecto.
+- **Privacidad:** el diff del PR se envía a un proveedor externo. Esto es
+  aceptable para el repositorio de Preflight; **nunca** debe habilitarse en
+  repositorios que contengan código de clientes.
+
+### 8.3. Commitlint y tipo `wip`
+
+`.commitlintrc.js` extiende `@commitlint/config-conventional` y permite
+además el tipo `wip` para commits intermedios (`wip(checkpoint): ...`). Es una
+excepción respecto de la sección 2.5. El título del PR (que se convierte en el
+commit del squash) **no** debe usar `wip`.
+
+### 8.4. Protección de rama en `main`
+
+Se configura una sola vez con:
+
+```bash
+bash scripts/setup-branch-protection.sh LUBEN09/Preflight
+```
+
+Reglas aplicadas: PR obligatorio, checks `verify` y `review` obligatorios,
+rama actualizada antes del merge (`strict`), historial lineal, sin force push,
+sin borrado, conversaciones resueltas y `enforce_admins` activo (nadie puede
+saltarse las reglas). Se exigen 0 aprobaciones humanas porque el operador es
+único y no puede aprobar su propio PR; la revisión la aporta el check `review`.
 
 Fin del documento.
 

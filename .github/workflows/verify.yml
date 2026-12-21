@@ -1,0 +1,72 @@
+2. # Quality gate: lint, types, tests and compile on every branch; commit and TASK_STATE checks on PRs.
+3. name: verify
+4. 
+5. on:
+6.   push:
+7.     branches: [main, "feat/**", "fix/**", "docs/**", "chore/**", "refactor/**"]
+8.   pull_request:
+9.     branches: [main]
+10. 
+11. permissions:
+12.   contents: read
+13. 
+14. concurrency:
+15.   group: verify-${{ github.ref }}
+16.   cancel-in-progress: true
+17. 
+18. jobs:
+19.   verify:
+20.     name: verify
+21.     runs-on: ubuntu-latest
+22.     timeout-minutes: 15
+23.     steps:
+24.       - uses: actions/checkout@v4
+25.         with:
+26.           fetch-depth: 0
+27. 
+28.       - uses: actions/setup-python@v5
+29.         with:
+30.           python-version: "3.11"
+31.           cache: pip
+32.           cache-dependency-path: pyproject.toml
+33. 
+34.       - name: Install
+35.         run: |
+36.           python -m pip install --upgrade pip
+37.           pip install -e ".[dev]"
+38. 
+39.       - name: Lint
+40.         run: ruff check .
+41. 
+42.       - name: Format check
+43.         run: ruff format --check .
+44. 
+45.       - name: Type check
+46.         run: mypy src/
+47. 
+48.       - name: Tests
+49.         run: pytest -q
+50. 
+51.       - name: Compile
+52.         run: python -m compileall -q src/
+53. 
+54.       - name: Conventional Commits (base..head)
+55.         if: github.event_name == 'pull_request'
+56.         env:
+57.           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+58.           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+59.         run: |
+60.           npm install --no-save --no-package-lock @commitlint/cli@19 @commitlint/config-conventional@19
+61.           npx --no-install commitlint --config .commitlintrc.js --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+62. 
+63.       - name: TASK_STATE.md must change with src/ or tests/
+64.         if: github.event_name == 'pull_request'
+65.         env:
+66.           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+67.           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+68.         run: |
+69.           changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+70.           if echo "$changed" | grep -qE '^(src|tests)/' \&\& ! echo "$changed" | grep -qx 'TASK_STATE.md'; then
+71.             echo "::error::src/ or tests/ changed but TASK_STATE.md did not. Update TASK_STATE.md."
+72.             exit 1
+73.           fi

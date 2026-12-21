@@ -1,0 +1,147 @@
+[
+
+  {
+
+    "source_tool": "gitleaks",
+
+    "source_rule_id": "generic-api-key",
+
+    "target_ref": "sample-node-app",
+
+    "file": ".env",
+
+    "line": 1,
+
+    "snippet_redacted": "[REDACTED]",
+
+    "category": "secrets",
+
+    "cwe": null,
+
+    "owasp_top10": null,
+
+    "asvs_requirement": null,
+
+    "severity_proposed": "medium",
+
+    "confidence": "medium",
+
+    "evidence_refs": [".env:1"],
+
+    "remediation_hint": null,
+
+    "review_status": "pending",
+
+    "reviewer": null,
+
+    "review_notes": null,
+
+    "severity_final": null,
+
+    "extras": {
+
+      "sarif_level": "warning",
+
+      "message": "generic-api-key has detected secret for file .env."
+
+    }
+
+  },
+
+  {
+
+    "source_tool": "gitleaks",
+
+    "source_rule_id": "generic-api-key",
+
+    "target_ref": "sample-node-app",
+
+    "file": ".env",
+
+    "line": 2,
+
+    "snippet_redacted": "[REDACTED]",
+
+    "category": "secrets",
+
+    "cwe": null,
+
+    "owasp_top10": null,
+
+    "asvs_requirement": null,
+
+    "severity_proposed": "medium",
+
+    "confidence": "medium",
+
+    "evidence_refs": [".env:2"],
+
+    "remediation_hint": null,
+
+    "review_status": "pending",
+
+    "reviewer": null,
+
+    "review_notes": null,
+
+    "severity_final": null,
+
+    "extras": {
+
+      "sarif_level": "warning",
+
+      "message": "generic-api-key has detected secret for file .env."
+
+    }
+
+  },
+
+  {
+
+    "source_tool": "gitleaks",
+
+    "source_rule_id": "aws-access-token",
+
+    "target_ref": "sample-node-app",
+
+    "file": "src/config.js",
+
+    "line": 3,
+
+    "snippet_redacted": "[REDACTED]",
+
+    "category": "secrets",
+
+    "cwe": "CWE-798",
+
+    "owasp_top10": null,
+
+    "asvs_requirement": null,
+
+    "severity_proposed": "high",
+
+    "confidence": "high",
+
+    "evidence_refs": ["src/config.js:3"],
+
+    "remediation_hint": "Rotate the credential and load it from a secret manager.",
+
+    "review_status": "pending",
+
+    "reviewer": null,
+
+    "review_notes": null,
+
+    "severity_final": null,
+
+    "extras": {
+
+      "sarif_level": "error",
+
+      "message": "aws-access-token has detected secret for file src/config.js."
+
+    }
+
+  }
+
+]

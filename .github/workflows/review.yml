@@ -1,0 +1,213 @@
+# Requires repository secret GROQ_API_KEY or DEEPSEEK_API_KEY (OpenAI-compatible API); optional variable REVIEW_MODEL; fork PRs have no secrets and fail.
+
+name: review
+
+
+
+on:
+
+  pull_request:
+
+    branches: [main]
+
+    types: [opened, synchronize, reopened, ready_for_review]
+
+
+
+permissions:
+
+  contents: read
+
+  pull-requests: write
+
+
+
+concurrency:
+
+  group: review-${{ github.event.pull_request.number }}
+
+  cancel-in-progress: true
+
+
+
+jobs:
+
+  review:
+
+    name: review
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 10
+
+    steps:
+
+      - uses: actions/checkout@v4
+
+        with:
+
+          fetch-depth: 0
+
+
+
+      - name: Build review input
+
+        env:
+
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+        run: |
+
+          git diff --no-color "$BASE_SHA...$HEAD_SHA" -- . ':(exclude)*.lock' ':(exclude)package-lock.json' > full.diff
+
+          head -c 60000 full.diff > diff.txt
+
+          if [ "$(wc -c < full.diff)" -gt 60000 ]; then echo "[DIFF TRUNCADO A 60000 BYTES]" >> diff.txt; fi
+
+          if [ -f TASK_STATE.md ]; then head -c 20000 TASK_STATE.md > spec.txt; else echo "(TASK_STATE.md no existe)" > spec.txt; fi
+
+          cat > system_prompt.txt <<'EOF'
+
+          Eres un revisor de código ADVERSARIAL y escéptico. Tu trabajo es ENCONTRAR FALLOS, no confirmar que el cambio está bien. Asume que el autor cometió errores.
+
+          Recibes (1) TASK_STATE.md, que es la ESPECIFICACIÓN contra la que se juzga el cambio, y (2) el diff del pull request.
+
+          Busca activamente: incumplimientos de TASK_STATE.md; bugs y casos borde; violaciones de seguridad (código ejecutado fuera de contenedor, secretos o rutas de cliente en claro, falta de redacción); placeholders, TODO o código incompleto; tests que no validan nada real; dependencias del núcleo hacia herramientas concretas; commits o título que no sigan Conventional Commits.
+
+          No elogies ni resumas el diff. Responde en español con este formato ESTRICTO:
+
+          Primera línea exactamente: VEREDICTO: APROBADO  o  VEREDICTO: RECHAZADO
+
+          Luego una lista numerada de problemas, cada uno con severidad (BLOQUEANTE o MENOR), archivo y explicación breve.
+
+          Regla: RECHAZADO si existe al menos un problema BLOQUEANTE. APROBADO solo si, tras buscar activamente, no encuentras ninguno.
+
+          EOF
+
+
+
+      - name: Request adversarial review
+
+        env:
+
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL }}
+
+        run: |
+
+          if [ -n "$GROQ_API_KEY" ]; then
+
+            PROVIDER=groq
+
+            API_URL=https://api.groq.com/openai/v1/chat/completions
+
+            MODEL="${REVIEW_MODEL:-llama-3.3-70b-versatile}"
+
+            KEY="$GROQ_API_KEY"
+
+          elif [ -n "$DEEPSEEK_API_KEY" ]; then
+
+            PROVIDER=deepseek
+
+            API_URL=https://api.deepseek.com/chat/completions
+
+            MODEL="${REVIEW_MODEL:-deepseek-chat}"
+
+            KEY="$DEEPSEEK_API_KEY"
+
+          else
+
+            echo "::error::Missing secret GROQ_API_KEY or DEEPSEEK_API_KEY"
+
+            exit 1
+
+          fi
+
+          jq -n --arg model "$MODEL" --rawfile system system_prompt.txt --rawfile spec spec.txt --rawfile diff diff.txt \
+
+            '{model: $model, temperature: 0, max_tokens: 2000, messages: [{role: "system", content: $system}, {role: "user", content: ("## TASK_STATE.md (especificación)\n\n" + $spec + "\n\n## Diff del PR\n\n" + $diff)}]}' > payload.json
+
+          HTTP="$(curl -sS -o response.json -w '%{http_code}' --header "Authorization: Bearer $KEY" --header "Content-Type: application/json" --data @payload.json "$API_URL" || true)"
+
+          if [ "$HTTP" != "200" ]; then
+
+            echo "::error::Reviewer API returned HTTP $HTTP"
+
+            head -c 500 response.json || true
+
+            exit 1
+
+          fi
+
+          jq -r '.choices[0].message.content // empty' response.json > review.md
+
+          if [ ! -s review.md ]; then
+
+            echo "::error::Reviewer returned an empty response"
+
+            exit 1
+
+          fi
+
+          VERDICT="$(grep -m1 -oE 'VEREDICTO: (APROBADO|RECHAZADO)' review.md | sed 's/VEREDICTO: //' || true)"
+
+          if [ -z "$VERDICT" ]; then VERDICT=RECHAZADO; echo "(La respuesta no contiene un veredicto válido; se trata como RECHAZADO.)" >> review.md; fi
+
+          { echo "VERDICT=$VERDICT"; echo "PROVIDER=$PROVIDER"; echo "MODEL=$MODEL"; } >> "$GITHUB_ENV"
+
+
+
+      - name: Publish verdict as PR comment
+
+        env:
+
+          GH_TOKEN: ${{ github.token }}
+
+          REPO: ${{ github.repository }}
+
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+
+        run: |
+
+          {
+
+            echo "<!-- preflight-review -->"
+
+            echo "## Revisión adversarial: $VERDICT"
+
+            echo
+
+            cat review.md
+
+            echo
+
+            echo "_Modelo: \`$MODEL\` ($PROVIDER). Revisión automática sobre el diff y TASK_STATE.md; no sustituye la revisión humana._"
+
+          } > comment.md
+
+          ID="$(gh api "repos/$REPO/issues/$PR_NUMBER/comments" --paginate --jq '.[] | select(.body | contains("<!-- preflight-review -->")) | .id' | head -n1)"
+
+          if [ -n "$ID" ]; then
+
+            gh api --method PATCH "repos/$REPO/issues/comments/$ID" -F body=@comment.md > /dev/null
+
+          else
+
+            gh api --method POST "repos/$REPO/issues/$PR_NUMBER/comments" -F body=@comment.md > /dev/null
+
+          fi
+
+
+
+      - name: Enforce verdict
+
+        run: |
+
+          echo "Verdict: $VERDICT"
+
+          test "$VERDICT" = "APROBADO"

@@ -1,0 +1,209 @@
+# Informe de auditoría pre-producción (borrador)
+
+
+
+> **Estado: BORRADOR.** Generado automáticamente por Preflight. Los hallazgos están pendientes de revisión humana y las severidades son propuestas por las herramientas, no confirmadas por el auditor.
+
+
+
+- **Ejecución:** `{{ context.run_id }}`
+
+- **Generado:** {{ context.generated_at }}
+
+- **Versión del esquema canónico:** {{ context.schema_version }}
+
+
+
+## 1. Resumen ejecutivo
+
+
+
+Se analizó **{{ context.target.name }}** con el perfil **{{ context.profile.name }}** (stack `{{ context.profile.stack }}`, nivel ASVS {{ context.profile.asvs_level }}).
+
+{% if findings %}
+
+
+
+Las herramientas ejecutadas propusieron **{{ findings|length }}** hallazgo(s):
+
+
+
+| Severidad propuesta | Hallazgos |
+
+|---|---|
+
+{% for item in severity_counts %}
+
+| {{ item.label }} | {{ item.count }} |
+
+{% endfor %}
+
+
+
+Los hallazgos de severidad crítica o alta deben resolverse antes de la salida a producción.
+
+{% else %}
+
+
+
+Las herramientas ejecutadas no propusieron hallazgos. Esto **no** implica ausencia de vulnerabilidades: solo cubre lo que esas herramientas detectan (ver sección 2).
+
+{% endif %}
+
+{% if tool_failures %}
+
+
+
+> **Atención:** {{ tool_failures|length }} herramienta(s) no terminaron correctamente; el análisis puede estar incompleto (ver sección 3).
+
+{% endif %}
+
+
+
+## 2. Alcance
+
+
+
+- **Objetivo:** {{ context.target.name }}
+
+- **Commit:** {{ context.target.commit or "no disponible" }}
+
+- **Huella de integridad del objetivo (SHA-256):** `{{ context.target.integrity_hash }}`
+
+- **Marco de referencia:** alineado con OWASP ASVS nivel {{ context.profile.asvs_level }}. Este informe no constituye una certificación ni garantiza la seguridad del objetivo.
+
+
+
+### Esto no cubre
+
+
+
+- La revisión manual del código ni la evaluación de la lógica de negocio.
+
+- Pruebas de penetración ofensivas.
+
+- Entornos de producción.
+
+- Cualquier categoría de riesgo que las herramientas listadas en la sección 3 no detecten.
+
+
+
+## 3. Metodología
+
+
+
+Pipeline reproducible: ingesta del objetivo, resolución del perfil, ejecución aislada de las herramientas (contenedor efímero, usuario sin privilegios, código montado en solo lectura y sin red por defecto), normalización de SARIF al modelo canónico y generación del informe.
+
+
+
+| Herramienta | Versión | Imagen | Estado |
+
+|---|---|---|---|
+
+{% for tool in context.tools %}
+
+| {{ tool.tool }} | {{ tool.tool_version }} | `{{ tool.container_image }}` | {{ tool.status }} |
+
+{% endfor %}
+
+{% for tool in tool_failures %}
+
+
+
+- **{{ tool.tool }}:** {{ tool.error_message or "sin detalle" }}
+
+{% endfor %}
+
+
+
+## 4. Hallazgos priorizados
+
+{% if not findings %}
+
+
+
+Sin hallazgos.
+
+{% endif %}
+
+{% for f in findings %}
+
+
+
+### 4.{{ f.index }}. [{{ f.severity }}] {{ f.rule }} en `{{ f.location }}`
+
+
+
+- **ID:** `{{ f.id }}` · **Herramienta:** {{ f.tool }} · **Categoría:** {{ f.category }}
+
+- **Severidad:** {{ f.severity }} ({{ f.severity_kind }}) · **Confianza:** {{ f.confidence }} · **CWE:** {{ f.cwe }}
+
+- **Estado de revisión:** {{ f.review }}
+
+- **Remediación sugerida:** {{ f.hint }}
+
+{% if f.snippet %}
+
+
+
+```text
+
+{{ f.snippet }}
+
+```
+
+{% endif %}
+
+{% endfor %}
+
+
+
+## 5. Plan de remediación
+
+{% if plan %}
+
+
+
+| Prioridad | Regla | Severidad | Ocurrencias | Archivos | Acción |
+
+|---|---|---|---|---|---|
+
+{% for item in plan %}
+
+| {{ item.priority }} | {{ item.rule }} | {{ item.severity }} | {{ item.count }} | {{ item.files }} | {{ item.hint }} |
+
+{% endfor %}
+
+{% else %}
+
+
+
+No hay acciones de remediación derivadas de los hallazgos.
+
+{% endif %}
+
+
+
+## 6. Manifiesto de sellado
+
+
+
+| Elemento | SHA-256 |
+
+|---|---|
+
+| Hallazgos normalizados (`normalized/findings.json`) | `{{ context.findings_hash }}` |
+
+{% for tool in context.tools %}
+
+{% if tool.artifact_hash %}
+
+| Artefacto crudo de {{ tool.tool }} (`{{ tool.artifact_name }}`) | `{{ tool.artifact_hash }}` |
+
+{% endif %}
+
+{% endfor %}
+
+
+
+El archivo `manifest.json` consolida este manifiesto junto con el hash del informe. Un informe sellado es inmutable: cualquier corrección genera una nueva ejecución.

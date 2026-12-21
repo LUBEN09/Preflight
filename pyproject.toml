@@ -1,41 +1,109 @@
+# Packaging and tooling config (jinja2 added: required by the decoupled Markdown template).
+
 [build-system]
+
 requires = ["setuptools>=68"]
+
 build-backend = "setuptools.build_meta"
 
+
+
 [project]
+
 name = "preflight"
+
 version = "0.1.0"
-description = "Pre-production audit orchestrator for apps and websites"
+
+description = "Pre-production audit orchestrator for apps and websites."
+
 readme = "README.md"
+
 requires-python = ">=3.11"
-license = { text = "Proprietary" }
+
 dependencies = [
-    "click>=8.1,<9",
-    "PyYAML>=6.0,<7",
+
+  "typer>=0.12",
+
+  "pyyaml>=6.0",
+
+  "jsonschema>=4.20",
+
+  "jinja2>=3.1",
+
 ]
+
+
 
 [project.optional-dependencies]
+
 dev = [
-    "mypy>=1.10,<2",
-    "pytest>=8,<9",
-    "ruff>=0.5,<1",
+
+  "pytest>=8.0",
+
+  "ruff>=0.5",
+
+  "mypy>=1.10",
+
+  "types-PyYAML",
+
+  "types-jsonschema",
+
 ]
 
+
+
 [project.scripts]
-preflight = "preflight.cli:main"
+
+preflight = "preflight.cli.main:app"
+
+
 
 [tool.setuptools.packages.find]
+
 where = ["src"]
 
+
+
+[tool.setuptools.package-data]
+
+preflight = ["profiles/*.yaml", "renderers/templates/*.jinja"]
+
+
+
 [tool.pytest.ini_options]
+
 testpaths = ["tests"]
 
+addopts = "-ra"
+
+
+
 [tool.ruff]
+
+line-length = 100
+
 target-version = "py311"
-line-length = 88
+
+extend-exclude = ["tests/fixtures"]
+
+
+
+[tool.ruff.lint]
+
+select = ["E", "F", "I", "B", "UP"]
+
+
+
+[tool.ruff.lint.isort]
+
+known-first-party = ["preflight"]
+
+
 
 [tool.mypy]
+
 python_version = "3.11"
+
 strict = true
-mypy_path = "src"
-packages = ["preflight"]
+
+files = ["src"]
